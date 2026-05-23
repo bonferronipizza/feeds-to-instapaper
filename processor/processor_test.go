@@ -150,6 +150,56 @@ func TestSuccess(t *testing.T) {
 	})
 }
 
+func TestMaxRecentPerFeed(t *testing.T) {
+	feeds := []*gofeed.Feed{
+		{
+			Title: "Feed 1 Title",
+			Link:  "http://example.com",
+			Items: []*gofeed.Item{
+				{Link: "http://example.com/1", Title: "Article 1", PublishedParsed: parseTime("1:00PM")},
+				{Link: "http://example.com/2", Title: "Article 2", PublishedParsed: parseTime("2:00PM")},
+				{Link: "http://example.com/3", Title: "Article 3", PublishedParsed: parseTime("3:00PM")},
+				{Link: "http://example.com/4", Title: "Article 4", PublishedParsed: parseTime("4:00PM")},
+				{Link: "http://example.com/5", Title: "Article 5", PublishedParsed: parseTime("5:00PM")},
+				{Link: "http://example.com/6", Title: "Article 6", PublishedParsed: parseTime("6:00PM")},
+				{Link: "http://example.com/7", Title: "Article 7", PublishedParsed: parseTime("7:00PM")},
+			},
+		},
+	}
+	testParser := createParser(feeds)
+	testInstapaper := &instapaper{}
+	testState := state.EmptyWithPath("test")
+	testHooks := &hooks{}
+	processor := New(testParser, testInstapaper, testHooks, testState, false)
+
+	err := processor.ProcessFeeds([]string{"http://example.com"})
+	if err != nil {
+		t.Errorf("Expected no error, got %v", err)
+	}
+
+	testInstapaper.assertAddedItems(t, []addedItem{
+		{"http://example.com/3", "Article 3"},
+		{"http://example.com/4", "Article 4"},
+		{"http://example.com/5", "Article 5"},
+		{"http://example.com/6", "Article 6"},
+		{"http://example.com/7", "Article 7"},
+	})
+	testHooks.assertNewArticles(t, []newArticle{
+		{"Feed 1 Title", "Article 3"},
+		{"Feed 1 Title", "Article 4"},
+		{"Feed 1 Title", "Article 5"},
+		{"Feed 1 Title", "Article 6"},
+		{"Feed 1 Title", "Article 7"},
+	})
+	assertNewStateItems(t, testState, []string{
+		"http://example.com/3",
+		"http://example.com/4",
+		"http://example.com/5",
+		"http://example.com/6",
+		"http://example.com/7",
+	})
+}
+
 func TestSkipProcessed(t *testing.T) {
 	feeds := []*gofeed.Feed{
 		{

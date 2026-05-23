@@ -10,6 +10,27 @@ import (
 	"github.com/mmcdole/gofeed"
 )
 
+const maxRecentPerFeed = 5
+
+func recentItems(items []*gofeed.Item, limit int) []*gofeed.Item {
+	sorted := slices.Clone(items)
+	slices.SortFunc(sorted, func(a, b *gofeed.Item) int {
+		var atime time.Time
+		if a.PublishedParsed != nil {
+			atime = *a.PublishedParsed
+		}
+		var btime time.Time
+		if b.PublishedParsed != nil {
+			btime = *b.PublishedParsed
+		}
+		return btime.Compare(atime)
+	})
+	if len(sorted) > limit {
+		return sorted[:limit]
+	}
+	return sorted
+}
+
 type Parser interface {
 	ParseURL(feedURL string) (*gofeed.Feed, error)
 }
@@ -63,7 +84,7 @@ func (p *Processor) ProcessFeeds(feedURLs []string) error {
 				return
 			}
 
-			for _, item := range feed.Items {
+			for _, item := range recentItems(feed.Items, maxRecentPerFeed) {
 				if p.state.MarkProcessed(item.Link) {
 					itemsChan <- feedItem{feed, item}
 				}
